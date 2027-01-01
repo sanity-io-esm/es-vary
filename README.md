@@ -1,0 +1,3 @@
+# es-vary
+
+ESM module
